@@ -1,0 +1,11 @@
+services:
+  stockops:
+    build: .
+    image: stockops:local
+    ports:
+      - "5000:5000"
+    volumes:
+      - datos:/data
+    restart: unless-stopped
+volumes:
+  datos:
