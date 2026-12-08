@@ -1,17 +1,43 @@
-from app.movimientos import calcular_stock
+import sqlite3
+
+from app.db import ESQUEMA
+from app.movimientos import aplicar_movimiento
 
 
-def test_calcular_stock_entrada_y_salida():
-    assert calcular_stock(10, "entrada", 5) == 15
-    assert calcular_stock(10, "salida", 4) == 6
+def _bd_con_producto(stock):
+    bd = sqlite3.connect(":memory:")
+    bd.row_factory = sqlite3.Row
+    bd.executescript(ESQUEMA)
+    bd.execute("INSERT INTO productos (sku, nombre, precio, stock) VALUES ('A', 'A', 1, ?)", (stock,))
+    return bd
 
 
-def test_calcular_stock_salida_exacta_llega_a_cero():
-    assert calcular_stock(5, "salida", 5) == 0
+def _stock(bd):
+    return bd.execute("SELECT stock FROM productos WHERE id = 1").fetchone()["stock"]
 
 
-def test_calcular_stock_insuficiente():
-    assert calcular_stock(3, "salida", 4) is None
+def test_aplicar_entrada():
+    bd = _bd_con_producto(10)
+    assert aplicar_movimiento(bd, 1, "entrada", 5) is True
+    assert _stock(bd) == 15
+
+
+def test_aplicar_salida():
+    bd = _bd_con_producto(10)
+    assert aplicar_movimiento(bd, 1, "salida", 4) is True
+    assert _stock(bd) == 6
+
+
+def test_salida_exacta_llega_a_cero():
+    bd = _bd_con_producto(5)
+    assert aplicar_movimiento(bd, 1, "salida", 5) is True
+    assert _stock(bd) == 0
+
+
+def test_salida_insuficiente_no_cambia_stock():
+    bd = _bd_con_producto(3)
+    assert aplicar_movimiento(bd, 1, "salida", 4) is False
+    assert _stock(bd) == 3
 
 
 def test_registrar_entrada(cliente, producto):

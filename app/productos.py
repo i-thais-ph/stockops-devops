@@ -9,6 +9,10 @@ from .validacion import validar_producto
 bp = Blueprint("productos", __name__, url_prefix="/api/productos")
 
 
+def _normalizar_sku(sku):
+    return sku.strip().upper()
+
+
 def _fila_a_dict(fila):
     return {k: fila[k] for k in fila.keys()}
 
@@ -23,7 +27,7 @@ def crear():
     try:
         cursor = bd.execute(
             "INSERT INTO productos (sku, nombre, precio, stock, minimo) VALUES (?, ?, ?, ?, ?)",
-            (datos["sku"].strip(), datos["nombre"].strip(), datos["precio"],
+            (_normalizar_sku(datos["sku"]), datos["nombre"].strip(), datos["precio"],
              datos.get("stock", 0), datos.get("minimo", 0)),
         )
         bd.commit()
@@ -62,13 +66,16 @@ def actualizar(producto_id):
     if errores:
         return jsonify({"errores": errores}), 400
     bd = obtener_bd()
-    if bd.execute("SELECT 1 FROM productos WHERE id = ?", (producto_id,)).fetchone() is None:
+    actual = bd.execute("SELECT * FROM productos WHERE id = ?", (producto_id,)).fetchone()
+    if actual is None:
         return jsonify({"error": "Producto no encontrado"}), 404
+    if "stock" in datos and datos["stock"] != actual["stock"]:
+        return jsonify({"error": "El stock solo se modifica con movimientos"}), 400
     try:
         bd.execute(
-            "UPDATE productos SET sku = ?, nombre = ?, precio = ?, stock = ?, minimo = ? WHERE id = ?",
-            (datos["sku"].strip(), datos["nombre"].strip(), datos["precio"],
-             datos.get("stock", 0), datos.get("minimo", 0), producto_id),
+            "UPDATE productos SET sku = ?, nombre = ?, precio = ?, minimo = ? WHERE id = ?",
+            (_normalizar_sku(datos["sku"]), datos["nombre"].strip(), datos["precio"],
+             datos.get("minimo", 0), producto_id),
         )
         bd.commit()
     except sqlite3.IntegrityError:

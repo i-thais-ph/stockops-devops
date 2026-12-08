@@ -1,7 +1,7 @@
 """StockOps: microservicio de inventario pensado para un flujo DevOps."""
 import os
 
-from flask import Flask
+from flask import Flask, jsonify
 
 from . import db, movimientos, productos, reportes, salud
 
@@ -16,6 +16,14 @@ def create_app(config=None):
     @app.before_request
     def contar():
         app.config["CONTADOR"]["peticiones"] += 1
+
+    @app.errorhandler(404)
+    def no_encontrado(_error):
+        return jsonify({"error": "Ruta no encontrada"}), 404
+
+    @app.errorhandler(405)
+    def metodo_no_permitido(_error):
+        return jsonify({"error": "Metodo no permitido"}), 405
 
     app.teardown_appcontext(db.cerrar_bd)
     for modulo in (productos, movimientos, reportes, salud):

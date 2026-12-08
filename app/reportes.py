@@ -1,4 +1,6 @@
 """Modulo 3: reportes de inventario."""
+from decimal import Decimal
+
 from flask import Blueprint, jsonify
 
 from .db import obtener_bd
@@ -8,7 +10,8 @@ bp = Blueprint("reportes", __name__, url_prefix="/api/reportes")
 
 def valor_total(filas):
     """Suma precio * stock de una lista de filas."""
-    return round(sum(f["precio"] * f["stock"] for f in filas), 2)
+    total = sum(Decimal(str(f["precio"])) * f["stock"] for f in filas)
+    return float(round(total, 2))
 
 
 @bp.get("/bajo-stock")

@@ -39,7 +39,7 @@ def test_obtener_inexistente(cliente):
 
 def test_actualizar_producto(cliente, producto):
     r = cliente.put(f"/api/productos/{producto['id']}",
-                    json={"sku": "P-001", "nombre": "Tornillo 2", "precio": 3, "stock": 4, "minimo": 1})
+                    json={"sku": "P-001", "nombre": "Tornillo 2", "precio": 3, "stock": 10, "minimo": 1})
     assert r.status_code == 200
     assert r.get_json()["nombre"] == "Tornillo 2"
 

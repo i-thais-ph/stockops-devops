@@ -7,14 +7,18 @@ from .validacion import validar_movimiento
 bp = Blueprint("movimientos", __name__, url_prefix="/api/movimientos")
 
 
-def calcular_stock(stock_actual, tipo, cantidad):
-    """Devuelve el nuevo stock o None si la salida deja el stock negativo."""
+def aplicar_movimiento(bd, producto_id, tipo, cantidad):
+    """Actualiza el stock en una sola sentencia SQL (atomica).
+
+    Devuelve True si se aplico y False si una salida dejaria el stock negativo.
+    """
     if tipo == "entrada":
-        return stock_actual + cantidad
-    nuevo = stock_actual - cantidad
-    if nuevo < 0:
-        return None
-    return nuevo
+        cursor = bd.execute("UPDATE productos SET stock = stock + ? WHERE id = ?",
+                            (cantidad, producto_id))
+    else:
+        cursor = bd.execute("UPDATE productos SET stock = stock - ? WHERE id = ? AND stock >= ?",
+                            (cantidad, producto_id, cantidad))
+    return cursor.rowcount == 1
 
 
 @bp.post("")
@@ -27,14 +31,15 @@ def registrar():
     producto = bd.execute("SELECT * FROM productos WHERE id = ?", (datos["producto_id"],)).fetchone()
     if producto is None:
         return jsonify({"error": "Producto no encontrado"}), 404
-    nuevo = calcular_stock(producto["stock"], datos["tipo"], datos["cantidad"])
-    if nuevo is None:
-        return jsonify({"error": "Stock insuficiente", "stock": producto["stock"]}), 409
-    bd.execute("UPDATE productos SET stock = ? WHERE id = ?", (nuevo, producto["id"]))
+    if not aplicar_movimiento(bd, producto["id"], datos["tipo"], datos["cantidad"]):
+        bd.rollback()
+        actual = bd.execute("SELECT stock FROM productos WHERE id = ?", (producto["id"],)).fetchone()
+        return jsonify({"error": "Stock insuficiente", "stock": actual["stock"]}), 409
     cursor = bd.execute(
         "INSERT INTO movimientos (producto_id, tipo, cantidad) VALUES (?, ?, ?)",
         (producto["id"], datos["tipo"], datos["cantidad"]),
     )
+    nuevo = bd.execute("SELECT stock FROM productos WHERE id = ?", (producto["id"],)).fetchone()["stock"]
     bd.commit()
     return jsonify({"id": cursor.lastrowid, "producto_id": producto["id"],
                     "tipo": datos["tipo"], "cantidad": datos["cantidad"], "stock": nuevo}), 201
